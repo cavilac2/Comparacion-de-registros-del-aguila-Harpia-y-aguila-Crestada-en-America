@@ -1,0 +1,285 @@
+---
+title: "Comparación de registros del Águila Harpía y Águila Crestada en América"
+author: "Carlos Ávila y Johanna Chaves"
+format:
+  dashboard:
+    orientation: rows
+message: false
+warning: false
+---
+
+```{r}
+library(tidyverse)
+library(sf)
+library(leaflet)
+library(DT)
+library(plotly)
+library(tmap)
+
+tmap_mode("view")
+```
+
+```{r}
+# Cargar registros GBIF
+arpia <- st_read(
+  "Aguila_Arpia.csv",
+  options = c(
+    "X_POSSIBLE_NAMES=decimalLongitude",
+    "Y_POSSIBLE_NAMES=decimalLatitude"
+  ),
+  quiet = TRUE
+)
+
+crestada <- st_read(
+  "Aguila_Crestada.csv",
+  options = c(
+    "X_POSSIBLE_NAMES=decimalLongitude",
+    "Y_POSSIBLE_NAMES=decimalLatitude"
+  ),
+  quiet = TRUE
+)
+
+st_crs(arpia) <- 4326
+st_crs(crestada) <- 4326
+
+arpia$especie <- "Águila Arpía"
+crestada$especie <- "Águila Crestada"
+
+aves <- bind_rows(arpia, crestada)
+
+total_arpia <- nrow(arpia)
+total_crestada <- nrow(crestada)
+total_registros <- nrow(aves)
+```
+
+## Row {height=15%}
+
+```{r}
+#| content: valuebox
+
+list(
+  icon = "geo-alt",
+  color = "primary",
+  title = "Registros Águila Arpía",
+  value = total_arpia
+)
+```
+
+```{r}
+#| content: valuebox
+
+list(
+  icon = "geo-alt-fill",
+  color = "success",
+  title = "Registros Águila Crestada",
+  value = total_crestada
+)
+```
+
+```{r}
+#| content: valuebox
+
+list(
+  icon = "database",
+  color = "warning",
+  title = "Total de registros",
+  value = total_registros
+)
+```
+
+
+## Row {height=60%}
+
+### Column {width=70%}
+
+```{r}
+#| title: "Distribución de registros"
+
+leaflet() |>
+  addProviderTiles(providers$CartoDB.Positron) |>
+  addCircleMarkers(
+    data = arpia,
+    color = "#1f78b4",
+    radius = 4,
+    group = "Águila Arpía",
+    popup = ~species
+  ) |>
+  addCircleMarkers(
+    data = crestada,
+    color = "#e31a1c",
+    radius = 4,
+    group = "Águila Crestada",
+    popup = ~species
+  ) |>
+  addLayersControl(
+    overlayGroups = c(
+      "Águila Arpía",
+      "Águila Crestada"
+    )
+  ) |>
+  addLegend(
+    position = "bottomright",
+    colors = c("#1f78b4", "#e31a1c"),
+    labels = c(
+      "Águila Arpía",
+      "Águila Crestada"
+    )
+  )
+```
+
+### Column {width=40%}
+
+```{r}
+#| title: "Registros por año"
+
+datos_anuales <- aves |>
+  st_drop_geometry() |>
+  mutate(year = as.numeric(year)) |>
+  filter(
+    !is.na(year),
+    year >= 1990,
+    year <= 2026
+  ) |>
+  count(year, especie)
+
+grafico1 <- ggplot(
+  datos_anuales,
+  aes(
+    x = year,
+    y = n,
+    color = especie
+  )
+) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 2) +
+  labs(
+    title = "Registros por año (1990-2026)",
+    x = "Año",
+    y = "Cantidad de registros",
+    color = "Especie"
+  ) +
+  scale_x_continuous(
+    limits = c(1990, 2026),
+    breaks = seq(1990, 2025, by = 5)
+  ) +
+  scale_color_manual(
+    values = c(
+      "Águila Arpía" = "#1f78b4",
+      "Águila Crestada" = "#e31a1c"
+    )
+  ) +
+  theme_minimal()
+
+ggplotly(grafico1)
+```
+
+## Row {height=40%}
+
+```{r}
+#| title: "Tabla de registros"
+
+totales <- aves |>
+  st_drop_geometry() |>
+  count(especie)
+
+grafico2 <- ggplot(
+  totales,
+  aes(
+    x = especie,
+    y = n,
+    fill = especie
+  )
+) +
+  geom_col() +
+  labs(
+    title = "Total de registros por especie",
+    x = "Especie",
+    y = "Registros"
+  ) +
+  scale_fill_manual(
+    values = c(
+      "#1f78b4",
+      "#e31a1c"
+    )
+  ) +
+  theme_minimal() +
+theme(
+  axis.text.x = element_text(size = 10)
+)
+
+ggplotly(grafico2)
+```
+
+## Row {height=30%}
+
+```{r}
+#| title: Tabla interactiva
+aves |>
+  st_drop_geometry() |>
+  select(
+    species,
+    year,
+    decimalLatitude,
+    decimalLongitude,
+    locality
+  ) |>
+  datatable(
+    colnames = c(
+      "Especie",
+      "Año",
+      "Latitud",
+      "Longitud",
+      "Localidad"
+    ),
+    rownames = FALSE,
+    options = list(
+      pageLength = 10
+    )
+  )
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
